@@ -1,0 +1,7 @@
+{
+  "name": "Ethereal AI",
+  "description": "An AI assistant with voice chat, image generation, video generation, and music generation capabilities.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
