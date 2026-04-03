@@ -5,7 +5,11 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, setDoc, getDoc } from 'firebase/firestore';
 import { GoogleGenAI, Modality } from '@google/genai';
 import ReactMarkdown from 'react-markdown';
-import { Send, Image as ImageIcon, Mic, MapPin, Search, Brain, Loader2, Volume2, StopCircle, Paperclip, X, Headphones, Settings, Plus, AudioLines, Settings2, FileText, Camera, Folder, Database, BookOpen, Sparkles, Video, Music, LayoutTemplate, Search as SearchIcon, GraduationCap, Check } from 'lucide-react';
+import remarkGfm from 'remark-gfm';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { motion, AnimatePresence } from 'motion/react';
+import { Send, Image as ImageIcon, Mic, MapPin, Search, Brain, Loader2, Volume2, StopCircle, Paperclip, X, Headphones, Settings, Plus, AudioLines, Settings2, FileText, Camera, Folder, Database, BookOpen, Sparkles, Video, Music, LayoutTemplate, Search as SearchIcon, GraduationCap, Check, Grid, Mail } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { googleToolsDeclarations, executeGoogleTool } from '../lib/googleTools';
 import { googleWorkspaceDeclarations, executeWorkspaceTool } from '../lib/googleWorkspaceTools';
@@ -26,17 +30,20 @@ export default function ChatView({ user }: { user: User }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [model, setModel] = useState<ModelType>('flash');
+  const [model, setModel] = useState<ModelType>('flash-lite');
   const [tone, setTone] = useState<ToneType>('Professional');
-  const [useSearch, setUseSearch] = useState(false);
+  const [useSearch, setUseSearch] = useState(true);
   const [useMaps, setUseMaps] = useState(false);
   const [attachments, setAttachments] = useState<{ file: File, preview: string, type: string }[]>([]);
+  const [streamingMessage, setStreamingMessage] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [playingAudio, setPlayingAudio] = useState<HTMLAudioElement | null>(null);
+  const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [shouldAutoSend, setShouldAutoSend] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const originalInputRef = useRef('');
 
   const [micError, setMicError] = useState<string | null>(null);
@@ -48,6 +55,7 @@ export default function ChatView({ user }: { user: User }) {
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [showActionMenu, setShowActionMenu] = useState(false);
   const [showModelMenu, setShowModelMenu] = useState(false);
+  const [showToneMenu, setShowToneMenu] = useState(false);
 
   // Load preferences
   useEffect(() => {
@@ -71,6 +79,7 @@ export default function ChatView({ user }: { user: User }) {
         setShowAttachMenu(false);
         setShowActionMenu(false);
         setShowModelMenu(false);
+        setShowToneMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -176,63 +185,77 @@ export default function ChatView({ user }: { user: User }) {
     });
   };
 
-  const toggleRecording = () => {
+  const toggleRecording = async () => {
     setMicError(null);
     if (isRecording) {
-      recognitionRef.current?.stop();
+      mediaRecorderRef.current?.stop();
       setIsRecording(false);
-      setShouldAutoSend(true);
       return;
     }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setMicError("Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.");
-      return;
-    }
-
-    originalInputRef.current = input;
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    recognition.onresult = (event: any) => {
-      let transcript = '';
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      setInput(originalInputRef.current + (originalInputRef.current ? ' ' : '') + transcript);
-    };
-
-    recognition.onerror = (event: any) => {
-      console.error("Speech recognition error", event.error);
-      if (event.error === 'not-allowed') {
-        setMicError("Microphone access denied. Please allow microphone permissions in your browser.");
-      } else {
-        setMicError(`Speech recognition error: ${event.error}`);
-      }
-      setIsRecording(false);
-    };
-
-    recognition.onend = () => {
-      setIsRecording(false);
-      setShouldAutoSend(true);
-    };
 
     try {
-      recognition.start();
-      recognitionRef.current = recognition;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const mimeType = mediaRecorder.mimeType || 'audio/webm';
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        stream.getTracks().forEach(track => track.stop());
+        
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        reader.onloadend = async () => {
+          const base64data = (reader.result as string).split(',')[1];
+          
+          try {
+            setLoading(true);
+            const response = await ai.models.generateContent({
+              model: 'gemini-3.1-flash-preview',
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    { inlineData: { data: base64data, mimeType } },
+                    { text: 'Transcribe this audio accurately. Only output the transcription, nothing else.' }
+                  ]
+                }
+              ]
+            });
+            
+            const transcript = response.text?.trim();
+            if (transcript) {
+              setInput(prev => prev + (prev ? ' ' : '') + transcript);
+              setShouldAutoSend(true);
+            }
+          } catch (err) {
+            console.error("Transcription error:", err);
+            setMicError("Failed to transcribe audio.");
+          } finally {
+            setLoading(false);
+          }
+        };
+      };
+
+      mediaRecorder.start();
       setIsRecording(true);
       setShouldAutoSend(false);
     } catch (err) {
-      console.error("Failed to start recognition:", err);
-      setMicError("Failed to start speech recognition.");
+      console.error("Microphone access error:", err);
+      setMicError("Microphone access denied. Please allow microphone permissions in your browser.");
     }
   };
 
   const handleSend = async () => {
     if (isRecording) {
-      recognitionRef.current?.stop();
+      mediaRecorderRef.current?.stop();
       setIsRecording(false);
     }
 
@@ -243,6 +266,7 @@ export default function ChatView({ user }: { user: User }) {
     setInput('');
     setAttachments([]);
     setLoading(true);
+    setStreamingMessage('');
 
     let activeChatId = chatId;
 
@@ -295,8 +319,8 @@ export default function ChatView({ user }: { user: User }) {
         createdAt: serverTimestamp(),
       });
 
-      // Prepare history for Gemini
-      const history = messages.map(m => ({
+      // Prepare history for Gemini (last 10 turns = 20 messages)
+      const history = messages.slice(-20).map(m => ({
         role: m.role === 'user' ? 'user' : 'model',
         parts: [{ text: m.text }]
       }));
@@ -310,6 +334,11 @@ export default function ChatView({ user }: { user: User }) {
         systemInstruction = "You are Ethereal AI, a witty and humorous AI assistant. Provide accurate answers but infuse them with clever jokes, puns, and a playful tone.";
       } else if (tone === 'Concise') {
         systemInstruction = "You are Ethereal AI, a highly efficient AI assistant. Provide extremely concise, direct, and to-the-point answers without any fluff or unnecessary pleasantries.";
+      }
+
+      const customInstructions = localStorage.getItem('custom_instructions');
+      if (customInstructions) {
+        systemInstruction += `\n\nUser Custom Instructions:\n${customInstructions}`;
       }
 
       let config: any = {
@@ -328,11 +357,34 @@ export default function ChatView({ user }: { user: User }) {
         tools[0].functionDeclarations.push(...googleWorkspaceDeclarations);
       }
       if (useSearch) tools.push({ googleSearch: {} });
-      if (useMaps) tools.push({ googleMaps: {} });
+      
+      let userLocation: any = null;
+      if (useMaps) {
+        tools.push({ googleMaps: {} });
+        try {
+          userLocation = await new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+              (position) => resolve({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
+              }),
+              () => resolve(null),
+              { timeout: 5000 }
+            );
+          });
+        } catch (e) {
+          // Ignore
+        }
+      }
       
       if (tools.length > 0) {
         config.tools = tools;
         config.toolConfig = { includeServerSideToolInvocations: true };
+        if (userLocation) {
+          config.toolConfig.retrievalConfig = {
+            latLng: userLocation
+          };
+        }
       }
 
       let currentContents: any[] = [...history, { role: 'user', parts: userParts }];
@@ -342,7 +394,7 @@ export default function ChatView({ user }: { user: User }) {
         const sdk = new Bytez("0c88eae92984e856c4d3b59daf98456b");
         const bytezModel = sdk.model("openai/gpt-4o-mini");
         
-        const bytezHistory = messages.map(m => ({
+        const bytezHistory = messages.slice(-20).map(m => ({
           role: m.role === 'user' ? 'user' : 'assistant',
           content: m.text
         }));
@@ -364,13 +416,29 @@ export default function ChatView({ user }: { user: User }) {
         let functionCallsHandled = 0;
 
         while (functionCallsHandled < 5) {
-          const response = await ai.models.generateContent({
+          const responseStream = await ai.models.generateContentStream({
             model: modelName,
             contents: currentContents,
             config,
           });
 
-          const functionCalls = response.functionCalls;
+          let currentText = '';
+          let functionCalls: any[] = [];
+          let groundingChunks: any[] = [];
+
+          for await (const chunk of responseStream) {
+            if (chunk.functionCalls) {
+              functionCalls.push(...chunk.functionCalls);
+            }
+            if (chunk.text) {
+              currentText += chunk.text;
+              setStreamingMessage(currentText);
+            }
+            if (chunk.candidates?.[0]?.groundingMetadata?.groundingChunks) {
+              groundingChunks = chunk.candidates[0].groundingMetadata.groundingChunks;
+            }
+          }
+
           if (functionCalls && functionCalls.length > 0) {
             const functionResponses = [];
             for (const call of functionCalls) {
@@ -393,24 +461,29 @@ export default function ChatView({ user }: { user: User }) {
                 }
               });
             }
-            currentContents.push(response.candidates?.[0]?.content);
+            currentContents.push({ role: 'model', parts: [{ functionCalls }] });
             currentContents.push({ role: 'user', parts: functionResponses });
             functionCallsHandled++;
           } else {
-            finalResponseText = response.text || "I couldn't generate a response.";
-            
-            const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            if (chunks && chunks.length > 0) {
-              finalResponseText += "\n\n**Sources:**\n";
-              chunks.forEach((chunk: any) => {
+            if (groundingChunks && groundingChunks.length > 0) {
+              currentText += "\n\n**Sources:**\n";
+              groundingChunks.forEach((chunk: any) => {
                 if (chunk.web?.uri) {
-                  finalResponseText += `- [${chunk.web.title || chunk.web.uri}](${chunk.web.uri})\n`;
+                  currentText += `- [${chunk.web.title || chunk.web.uri}](${chunk.web.uri})\n`;
                 }
                 if (chunk.maps?.uri) {
-                  finalResponseText += `- [Google Maps](${chunk.maps.uri})\n`;
+                  currentText += `- [Google Maps](${chunk.maps.uri})\n`;
+                }
+                if (chunk.maps?.placeAnswerSources?.reviewSnippets) {
+                  chunk.maps.placeAnswerSources.reviewSnippets.forEach((snippet: any) => {
+                    if (snippet.uri) {
+                      currentText += `- [Review](${snippet.uri})\n`;
+                    }
+                  });
                 }
               });
             }
+            finalResponseText = currentText || "I couldn't generate a response.";
             break;
           }
         }
@@ -441,14 +514,16 @@ export default function ChatView({ user }: { user: User }) {
       }
     } finally {
       setLoading(false);
+      setStreamingMessage('');
     }
   };
 
-  const playTTS = async (text: string) => {
+  const playTTS = async (text: string, messageId: string) => {
     if (playingAudio) {
       playingAudio.pause();
       setPlayingAudio(null);
-      return;
+      setPlayingMessageId(null);
+      if (playingMessageId === messageId) return;
     }
 
     try {
@@ -475,9 +550,13 @@ export default function ChatView({ user }: { user: User }) {
         const blob = new Blob([bytes], { type: 'audio/wav' });
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
-        audio.onended = () => setPlayingAudio(null);
+        audio.onended = () => {
+          setPlayingAudio(null);
+          setPlayingMessageId(null);
+        };
         audio.play();
         setPlayingAudio(audio);
+        setPlayingMessageId(messageId);
       }
     } catch (error) {
       console.error("TTS Error:", error);
@@ -487,14 +566,14 @@ export default function ChatView({ user }: { user: User }) {
   const MenuButton = ({ icon, label, onClick, badge }: { icon: React.ReactNode, label: string, onClick?: () => void, badge?: string }) => (
     <button 
       onClick={onClick}
-      className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-variant transition-colors text-on-surface"
+      className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors text-gray-800"
     >
       <div className="flex items-center gap-4">
-        <div className="text-on-surface-variant">{icon}</div>
+        <div className="text-gray-500">{icon}</div>
         <span className="text-[15px] font-medium">{label}</span>
       </div>
       {badge && (
-        <span className="bg-primary text-on-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+        <span className="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
           {badge}
         </span>
       )}
@@ -504,139 +583,244 @@ export default function ChatView({ user }: { user: User }) {
   const ModelOption = ({ title, desc, selected, onClick }: { title: string, desc: string, selected: boolean, onClick: () => void }) => (
     <button 
       onClick={onClick}
-      className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-variant transition-colors text-left"
+      className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors text-left"
     >
       <div>
-        <div className="text-[15px] font-medium text-on-surface">{title}</div>
-        <div className="text-xs text-on-surface-variant">{desc}</div>
+        <div className="text-[15px] font-medium text-gray-800">{title}</div>
+        <div className="text-xs text-gray-500">{desc}</div>
       </div>
-      {selected && <Check className="w-5 h-5 text-primary" />}
+      {selected && <Check className="w-5 h-5 text-blue-600" />}
     </button>
   );
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="flex flex-col h-full bg-transparent"
+    >
       {/* Mobile Header */}
-      <div className="lg:hidden flex items-center justify-between p-4">
-        <button className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors border border-outline-variant/20">
+      <motion.div 
+        initial={{ y: -20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.1 }}
+        className="lg:hidden flex items-center justify-between p-4"
+      >
+        <button className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-800 hover:bg-gray-50 transition-colors border border-gray-100">
           <span className="material-symbols-outlined text-[20px]">menu</span>
         </button>
-        <div className="flex items-center gap-2 bg-surface-container-high rounded-full p-1 border border-outline-variant/20">
-          <button onClick={() => navigate('/profile')} className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all">
+        <div className="flex items-center gap-2 bg-white shadow-sm rounded-full p-1 border border-gray-100">
+          <button onClick={() => navigate('/profile')} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-blue-500/50 transition-all">
             <img alt="User profile" className="w-full h-full object-cover" src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName || 'User'}`} referrerPolicy="no-referrer" />
           </button>
-          <button onClick={() => navigate('/chat')} className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors">
+          <button onClick={() => navigate('/chat')} className="w-8 h-8 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors">
             <span className="material-symbols-outlined text-[18px]">add_comment</span>
           </button>
         </div>
-      </div>
+      </motion.div>
       
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-transparent">
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full space-y-6 animate-in fade-in duration-500 pb-20">
-            <h1 className="text-4xl md:text-5xl font-bold text-on-surface tracking-tight text-center">What can I help with?</h1>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button onClick={() => navigate('/image')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 bg-transparent hover:bg-surface-variant transition-colors text-[15px] font-medium text-on-surface">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            className="flex flex-col items-center justify-center h-full space-y-6 pb-20"
+          >
+            <motion.div 
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.1 }}
+              className="w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center mb-4 shadow-inner"
+            >
+              <Sparkles className="w-10 h-10 text-blue-500" />
+            </motion.div>
+            <motion.h1 
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.2 }}
+              className="text-4xl md:text-5xl font-bold text-gray-800 tracking-tight text-center"
+            >
+              What can I help with?
+            </motion.h1>
+            <motion.div 
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="flex flex-wrap items-center justify-center gap-3"
+            >
+              <button onClick={() => navigate('/apps')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
+                <Grid className="w-5 h-5 text-purple-500" />
+                Open all Apps
+              </button>
+              <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
+                <Mail className="w-5 h-5 text-red-500" />
+                Connect Google Apps
+              </button>
+              <button onClick={() => navigate('/image')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
                 <ImageIcon className="w-5 h-5 text-green-500" />
                 Create image
               </button>
-              <button onClick={() => setInput('Summarize this text: ')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 bg-transparent hover:bg-surface-variant transition-colors text-[15px] font-medium text-on-surface">
+              <button onClick={() => setInput('Summarize this text: ')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
                 <FileText className="w-5 h-5 text-orange-400" />
                 Summarize text
               </button>
-              <button className="px-5 py-2.5 rounded-full border border-outline-variant/30 bg-transparent hover:bg-surface-variant transition-colors text-[15px] font-medium text-on-surface">
-                More
+              <button onClick={() => navigate('/voice')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
+                <Headphones className="w-5 h-5 text-blue-500" />
+                Voice chat
               </button>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         ) : (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={cn(
-                "flex max-w-3xl mx-auto gap-4",
-                msg.role === 'user' ? "flex-row-reverse" : "flex-row"
-              )}
-            >
-              <div className={cn(
-                "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
-                msg.role === 'user' ? "bg-primary" : "bg-surface-container-high"
-              )}>
-                {msg.role === 'user' ? (
-                  <span className="text-xs font-medium text-on-primary">
-                    {user.displayName?.charAt(0) || 'U'}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-on-surface">E</span>
+          <AnimatePresence initial={false}>
+            {messages.map((msg) => (
+              <motion.div
+                key={msg.id}
+                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                className={cn(
+                  "flex max-w-3xl mx-auto gap-4",
+                  msg.role === 'user' ? "flex-row-reverse" : "flex-row"
                 )}
-              </div>
-              <div className={cn(
-                "px-4 py-3 rounded-2xl max-w-[80%]",
-                msg.role === 'user' 
-                  ? "bg-primary text-on-primary rounded-tr-sm" 
-                  : "bg-surface-container-high text-on-surface rounded-tl-sm"
-              )}>
-                {msg.attachments && msg.attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {msg.attachments.map((att: any, i: number) => (
-                      <div key={i} className="flex items-center gap-2 bg-black/20 px-2 py-1 rounded-md text-xs">
-                        <Paperclip className="w-3 h-3" />
-                        <span className="truncate max-w-[150px]">{att.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-surface-container prose-pre:border prose-pre:border-outline-variant/20">
-                  <ReactMarkdown>{msg.text}</ReactMarkdown>
+              >
+                <div className={cn(
+                  "w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm",
+                  msg.role === 'user' ? "bg-blue-600" : "bg-white border border-gray-100"
+                )}>
+                  {msg.role === 'user' ? (
+                    <span className="text-xs font-medium text-white">
+                      {user.displayName?.charAt(0) || 'U'}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-blue-600">E</span>
+                  )}
                 </div>
-                {msg.role === 'model' && (
-                  <div className="mt-2 flex justify-end">
-                    <button
-                      onClick={() => playTTS(msg.text)}
-                      className="text-on-surface-variant hover:text-on-surface transition-colors"
-                      title="Read aloud"
+                <div className={cn(
+                  "px-5 py-3.5 max-w-[80%]",
+                  msg.role === 'user' 
+                    ? "bg-blue-600 text-white rounded-[2rem] rounded-tr-sm shadow-md" 
+                    : "bg-white text-gray-800 rounded-[2rem] rounded-tl-sm shadow-sm border border-gray-100"
+                )}>
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {msg.attachments.map((att: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 bg-black/10 px-3 py-1.5 rounded-full text-xs font-medium">
+                          <Paperclip className="w-3 h-3" />
+                          <span className="truncate max-w-[150px]">{att.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className={cn("prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-gray-200", msg.role === 'user' ? "prose-invert" : "")}>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        code({node, inline, className, children, ...props}: any) {
+                          const match = /language-(\w+)/.exec(className || '')
+                          return !inline && match ? (
+                            <SyntaxHighlighter
+                              {...props}
+                              children={String(children).replace(/\n$/, '')}
+                              style={vscDarkPlus as any}
+                              language={match[1]}
+                              PreTag="div"
+                            />
+                          ) : (
+                            <code {...props} className={className}>
+                              {children}
+                            </code>
+                          )
+                        }
+                      }}
                     >
-                      {playingAudio ? <StopCircle className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                    </button>
+                      {msg.text}
+                    </ReactMarkdown>
                   </div>
-                )}
-              </div>
-            </div>
-          ))
+                  {msg.role === 'model' && (
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        onClick={() => playTTS(msg.text, msg.id)}
+                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                        title="Read aloud"
+                      >
+                        {playingMessageId === msg.id ? <StopCircle className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         )}
         {loading && (
           <div className="flex max-w-3xl mx-auto gap-4">
-            <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
-              <span className="text-xs font-medium text-on-surface">E</span>
+            <div className="w-8 h-8 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center shrink-0">
+              <span className="text-xs font-medium text-blue-600">E</span>
             </div>
-            <div className="px-4 py-3 rounded-2xl bg-surface-container-high text-on-surface rounded-tl-sm flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-on-surface-variant" />
-              <span className="text-sm text-on-surface-variant">Thinking...</span>
+            <div className="px-5 py-3.5 rounded-2xl bg-white text-gray-800 rounded-tl-sm flex items-center gap-2 shadow-sm border border-gray-100">
+              {streamingMessage ? (
+                <div className="prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-gray-200">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      code({node, inline, className, children, ...props}: any) {
+                        const match = /language-(\w+)/.exec(className || '')
+                        return !inline && match ? (
+                          <SyntaxHighlighter
+                            {...props}
+                            children={String(children).replace(/\n$/, '')}
+                            style={vscDarkPlus as any}
+                            language={match[1]}
+                            PreTag="div"
+                          />
+                        ) : (
+                          <code {...props} className={className}>
+                            {children}
+                          </code>
+                        )
+                      }
+                    }}
+                  >
+                    {streamingMessage}
+                  </ReactMarkdown>
+                  <span className="inline-block w-2 h-4 ml-1 bg-blue-600 animate-pulse align-middle"></span>
+                </div>
+              ) : (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
+                  <span className="text-sm text-gray-500">Thinking...</span>
+                </>
+              )}
             </div>
           </div>
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="p-4 bg-background">
+      <motion.div 
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.4 }}
+        className="p-4 bg-transparent"
+      >
         <div className="max-w-3xl mx-auto relative menu-container">
           
           {/* Attachments Preview */}
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3 p-2 bg-surface-container-high rounded-2xl border border-outline-variant/20">
+            <div className="flex flex-wrap gap-2 mb-3 p-2 bg-white/80 backdrop-blur-md rounded-2xl border border-gray-200 shadow-sm">
               {attachments.map((att, index) => (
-                <div key={index} className="relative group bg-surface-container rounded-xl overflow-hidden flex items-center">
+                <div key={index} className="relative group bg-gray-100 rounded-xl overflow-hidden flex items-center">
                   {att.type === 'image' ? (
                     <img src={att.preview} alt="preview" className="h-14 w-14 object-cover" />
                   ) : (
-                    <div className="h-14 px-3 flex items-center gap-2 text-xs text-on-surface">
+                    <div className="h-14 px-3 flex items-center gap-2 text-xs text-gray-700">
                       <Paperclip className="w-4 h-4" />
                       <span className="truncate max-w-[100px]">{att.file.name}</span>
                     </div>
                   )}
                   <button
                     onClick={() => removeAttachment(index)}
-                    className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-error"
+                    className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -646,19 +830,19 @@ export default function ChatView({ user }: { user: User }) {
           )}
           
           {micError && (
-            <div className="mb-3 p-3 bg-error/10 border border-error/20 rounded-xl text-error text-sm flex items-center justify-between">
+            <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-center justify-between shadow-sm">
               <span>{micError}</span>
-              <button onClick={() => setMicError(null)} className="text-error hover:text-error/80">
+              <button onClick={() => setMicError(null)} className="text-red-500 hover:text-red-700">
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
           
           {/* Input Bar */}
-          <div className="relative flex items-center gap-2 bg-[#2f2f2f] rounded-full p-2 pl-4 pr-2 shadow-lg max-w-3xl mx-auto">
+          <div className="relative flex items-center gap-2 bg-white rounded-full p-2 pl-4 pr-2 shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-3xl mx-auto border border-gray-100">
             <button 
               onClick={() => { setShowAttachMenu(!showAttachMenu); setShowActionMenu(false); setShowModelMenu(false); }}
-              className="text-on-surface-variant hover:text-on-surface transition-colors p-1"
+              className="text-gray-400 hover:text-gray-600 transition-colors p-1"
               title="Attach files (Ctrl+P)"
             >
               <Plus className="w-6 h-6" />
@@ -674,25 +858,33 @@ export default function ChatView({ user }: { user: User }) {
                   handleSend();
                 }
               }}
-              placeholder={messages.length === 0 ? "Ask Ethereal AI" : "Reply to Chat..."}
-              className="flex-1 bg-transparent border-none focus:outline-none text-on-surface placeholder:text-on-surface-variant/60 text-[17px]"
+              placeholder={messages.length === 0 ? "Type your message..." : "Reply to Chat..."}
+              className="flex-1 bg-transparent border-none focus:outline-none text-gray-800 placeholder:text-gray-400 text-[16px]"
             />
 
             {/* Right side actions */}
             <div className="flex items-center gap-1">
               {/* Settings/Action Menu Toggle */}
               <button 
-                onClick={() => { setShowActionMenu(!showActionMenu); setShowAttachMenu(false); setShowModelMenu(false); }}
-                className="text-on-surface-variant hover:text-on-surface transition-colors p-2 hidden sm:block"
+                onClick={() => { setShowActionMenu(!showActionMenu); setShowAttachMenu(false); setShowModelMenu(false); setShowToneMenu(false); }}
+                className="text-gray-400 hover:text-gray-600 transition-colors p-2 hidden sm:block"
                 title="Settings (Ctrl+S)"
               >
                 <Settings2 className="w-5 h-5" />
               </button>
 
+              {/* Tone Selector Toggle */}
+              <button 
+                onClick={() => { setShowToneMenu(!showToneMenu); setShowModelMenu(false); setShowAttachMenu(false); setShowActionMenu(false); }}
+                className="px-4 py-1.5 rounded-full border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors hidden sm:block"
+              >
+                {tone}
+              </button>
+
               {/* Model Selector Toggle */}
               <button 
-                onClick={() => { setShowModelMenu(!showModelMenu); setShowAttachMenu(false); setShowActionMenu(false); }}
-                className="px-4 py-1.5 rounded-full border border-outline-variant/30 text-sm font-medium text-on-surface hover:bg-surface-variant transition-colors hidden sm:block"
+                onClick={() => { setShowModelMenu(!showModelMenu); setShowToneMenu(false); setShowAttachMenu(false); setShowActionMenu(false); }}
+                className="px-4 py-1.5 rounded-full border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors hidden sm:block"
               >
                 {model === 'flash-lite' ? 'Fast' : model === 'pro-thinking' ? 'Thinking' : model === 'gpt-4o-mini' ? 'GPT-4o Mini' : 'Pro'}
               </button>
@@ -700,15 +892,16 @@ export default function ChatView({ user }: { user: User }) {
               {/* Mic */}
               <button 
                 onClick={toggleRecording}
-                className={cn("p-2 rounded-full transition-colors", isRecording ? "text-error bg-error/10" : "text-on-surface-variant hover:text-on-surface")}
+                className={cn("p-2 rounded-full transition-colors", isRecording ? "text-red-500 bg-red-50 animate-pulse" : "text-gray-400 hover:text-gray-600")}
+                title={isRecording ? "Stop Recording" : "Start Voice Input"}
               >
-                <Mic className="w-6 h-6" />
+                {isRecording ? <StopCircle className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
               </button>
 
               {/* Submit / Voice Mode */}
               <button 
                 onClick={input.trim() || attachments.length > 0 ? handleSend : () => navigate('/voice')}
-                className="p-2 rounded-full transition-colors flex items-center justify-center w-10 h-10 bg-[#2b80ff] text-white hover:bg-[#2b80ff]/90 shadow-sm"
+                className="p-2 rounded-full transition-colors flex items-center justify-center w-10 h-10 bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
                 title={input.trim() || attachments.length > 0 ? "Send (Enter)" : "Voice Mode"}
               >
                 {input.trim() || attachments.length > 0 ? <Send className="w-5 h-5 ml-0.5" /> : <AudioLines className="w-5 h-5" />}
@@ -718,7 +911,7 @@ export default function ChatView({ user }: { user: User }) {
 
           {/* Menus (Absolute positioned) */}
           {showAttachMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] left-0 mb-2 w-56 bg-surface-container-high border border-outline-variant/20 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+            <div className="absolute bottom-[calc(100%+12px)] left-0 mb-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
               <input
                 type="file"
                 multiple
@@ -736,21 +929,52 @@ export default function ChatView({ user }: { user: User }) {
           )}
 
           {showActionMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-56 bg-surface-container-high border border-outline-variant/20 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
               <MenuButton icon={<ImageIcon />} label="Create image" onClick={() => navigate('/image')} />
               <MenuButton icon={<Video />} label="Create video" onClick={() => navigate('/video')} />
               <MenuButton icon={<Music />} label="Create music" onClick={() => navigate('/music')} badge="New" />
               <MenuButton icon={<LayoutTemplate />} label="Canvas" />
-              <div className="my-1 border-t border-outline-variant/10"></div>
-              <MenuButton icon={<SearchIcon className={useSearch ? "text-primary" : ""} />} label="Web Search" onClick={() => { setUseSearch(!useSearch); setShowActionMenu(false); }} badge={useSearch ? "On" : "Off"} />
+              <div className="my-1 border-t border-gray-200"></div>
+              <MenuButton icon={<SearchIcon className={useSearch ? "text-blue-600" : ""} />} label="Web Search" onClick={() => { setUseSearch(!useSearch); setUseMaps(false); setShowActionMenu(false); }} badge={useSearch ? "On" : "Off"} />
+              <MenuButton icon={<MapPin className={useMaps ? "text-blue-600" : ""} />} label="Google Maps" onClick={() => { setUseMaps(!useMaps); setUseSearch(false); setShowActionMenu(false); }} badge={useMaps ? "On" : "Off"} />
               <MenuButton icon={<GraduationCap />} label="Guided Learning" />
               <MenuButton icon={<Settings />} label="Settings" onClick={() => { setIsSettingsOpen(true); setShowActionMenu(false); }} />
             </div>
           )}
 
+          {showToneMenu && (
+            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-64 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+              <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Tone</div>
+              <ModelOption 
+                title="Professional" 
+                desc="Clear, structured, and formal" 
+                selected={tone === 'Professional'} 
+                onClick={() => { setTone('Professional'); setShowToneMenu(false); }} 
+              />
+              <ModelOption 
+                title="Casual" 
+                desc="Friendly and conversational" 
+                selected={tone === 'Casual'} 
+                onClick={() => { setTone('Casual'); setShowToneMenu(false); }} 
+              />
+              <ModelOption 
+                title="Humorous" 
+                desc="Witty and playful" 
+                selected={tone === 'Humorous'} 
+                onClick={() => { setTone('Humorous'); setShowToneMenu(false); }} 
+              />
+              <ModelOption 
+                title="Concise" 
+                desc="Direct and to-the-point" 
+                selected={tone === 'Concise'} 
+                onClick={() => { setTone('Concise'); setShowToneMenu(false); }} 
+              />
+            </div>
+          )}
+
           {showModelMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] right-16 mb-2 w-64 bg-surface-container-high border border-outline-variant/20 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
-              <div className="px-4 py-2 text-xs font-bold text-on-surface-variant uppercase tracking-wider">Gemini 3</div>
+            <div className="absolute bottom-[calc(100%+12px)] right-16 mb-2 w-64 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+              <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Gemini 3</div>
               <ModelOption 
                 title="Fast" 
                 desc="Answers quickly" 
@@ -778,8 +1002,32 @@ export default function ChatView({ user }: { user: User }) {
             </div>
           )}
         </div>
-      </div>
+      </motion.div>
+
+      {/* Floating Robot Character */}
+      <motion.div 
+        initial={{ y: 50, opacity: 0 }}
+        animate={{ y: [0, -10, 0], opacity: 1 }}
+        transition={{ 
+          y: { duration: 4, repeat: Infinity, ease: "easeInOut" },
+          opacity: { duration: 0.8 }
+        }}
+        className="absolute bottom-24 right-8 z-10 hidden md:flex flex-col items-end pointer-events-none"
+      >
+        <div className="bg-white px-4 py-2 rounded-2xl rounded-br-sm shadow-md border border-gray-100 mb-2 max-w-[200px]">
+          <p className="text-xs text-gray-700 font-medium">Stuck on something? Let me help, get a quick assist! 👋</p>
+        </div>
+        <img 
+          src="https://cdn3d.iconscout.com/3d/premium/thumb/robot-8620241-6843452.png" 
+          alt="AI Assistant Robot" 
+          className="w-28 h-28 object-contain drop-shadow-2xl"
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = "https://cdn-icons-png.flaticon.com/512/4712/4712035.png";
+          }}
+        />
+      </motion.div>
+
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-    </div>
+    </motion.div>
   );
 }

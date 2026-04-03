@@ -27,36 +27,36 @@ export default function Sidebar({ user, onLogout }: { user: User; onLogout: () =
   }, [user.uid]);
 
   return (
-    <aside className="hidden lg:flex fixed left-0 top-0 h-full w-80 bg-surface flex-col z-40 transition-all duration-300 ease-out border-r border-outline-variant/10">
+    <aside className="hidden lg:flex fixed left-0 top-0 h-full w-80 bg-white flex-col z-40 transition-all duration-300 ease-out border-r border-gray-200">
       {/* Top Header */}
       <div className="flex items-center justify-between px-6 py-4">
-        <h2 className="text-xl font-bold text-on-surface tracking-tight">Ethereal AI</h2>
+        <h2 className="text-xl font-bold text-gray-800 tracking-tight">Ethereal AI</h2>
         <div className="flex items-center gap-3">
-          <button className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors border border-outline-variant/20">
+          <button className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors border border-gray-200">
             <span className="material-symbols-outlined text-[20px]">search</span>
           </button>
-          <NavLink to="/profile" className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all border border-outline-variant/20">
+          <NavLink to="/profile" className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-blue-500/50 transition-all border border-gray-200">
             <img alt="User profile" className="w-full h-full object-cover" src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName || 'User'}`} referrerPolicy="no-referrer" />
           </NavLink>
         </div>
       </div>
 
       {/* Quick Links */}
-      <div className="flex justify-around px-6 py-6 border-b border-outline-variant/10">
-        <NavLink to="/projects" className="flex flex-col items-center gap-2 group">
-          <div className="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-surface-variant transition-colors border border-outline-variant/20">
-            <Folder className="w-6 h-6" />
+      <div className="flex justify-around px-6 py-6 border-b border-gray-200">
+        <NavLink to="/code" className={({ isActive }) => cn("flex flex-col items-center gap-2 group", isActive ? "text-blue-600" : "text-gray-700")}>
+          <div className={cn("w-16 h-16 rounded-full flex items-center justify-center transition-colors border border-gray-200", "bg-gray-100 group-hover:bg-gray-200")}>
+            <span className="material-symbols-outlined text-[24px]">code</span>
           </div>
-          <span className="text-sm font-medium text-on-surface">Projects</span>
+          <span className="text-sm font-medium">Code</span>
         </NavLink>
         <NavLink to="/image" className="flex flex-col items-center gap-2 group">
-          <div className="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-surface-variant transition-colors border border-outline-variant/20">
+          <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 group-hover:bg-gray-200 transition-colors border border-gray-200">
             <ImageIcon className="w-6 h-6" />
           </div>
-          <span className="text-sm font-medium text-on-surface">Images</span>
+          <span className="text-sm font-medium text-gray-800">Images</span>
         </NavLink>
-        <NavLink to="/apps" className={({ isActive }) => cn("flex flex-col items-center gap-2 group", isActive ? "text-primary" : "text-on-surface")}>
-          <div className={cn("w-16 h-16 rounded-full flex items-center justify-center transition-colors border border-outline-variant/20", "bg-surface-container-high group-hover:bg-surface-variant")}>
+        <NavLink to="/apps" className={({ isActive }) => cn("flex flex-col items-center gap-2 group", isActive ? "text-blue-600" : "text-gray-700")}>
+          <div className={cn("w-16 h-16 rounded-full flex items-center justify-center transition-colors border border-gray-200", "bg-gray-100 group-hover:bg-gray-200")}>
             <Grid className="w-6 h-6" />
           </div>
           <span className="text-sm font-medium">Apps</span>
@@ -66,7 +66,7 @@ export default function Sidebar({ user, onLogout }: { user: User; onLogout: () =
       {/* Recents */}
       <nav className="flex-grow overflow-y-auto pt-6 pb-24">
         <div className="px-6 mb-4">
-          <h3 className="text-lg font-semibold text-on-surface">Recents</h3>
+          <h3 className="text-lg font-semibold text-gray-800">Recents</h3>
         </div>
         
         <div className="space-y-1">
@@ -77,14 +77,14 @@ export default function Sidebar({ user, onLogout }: { user: User; onLogout: () =
               className={({ isActive }) =>
                 cn(
                   'flex items-center justify-between px-6 py-3 transition-all duration-200',
-                  isActive ? 'text-on-surface' : 'text-on-surface/80 hover:text-on-surface'
+                  isActive ? 'text-gray-800' : 'text-gray-500 hover:text-gray-800'
                 )
               }
             >
               {({ isActive }) => (
                 <>
                   <span className="font-body text-[16px] truncate">{chat.title || 'New Chat'}</span>
-                  {isActive && <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0"></div>}
+                  {isActive && <div className="w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0"></div>}
                 </>
               )}
             </NavLink>
@@ -96,7 +96,7 @@ export default function Sidebar({ user, onLogout }: { user: User; onLogout: () =
       <div className="absolute bottom-6 right-6">
         <button 
           onClick={() => navigate('/chat')}
-          className="flex items-center gap-2 bg-primary text-on-primary px-5 py-4 rounded-full shadow-lg hover:shadow-xl hover:scale-105 transition-all active:scale-95"
+          className="flex items-center gap-2 bg-blue-600 text-white px-5 py-4 rounded-full shadow-lg hover:shadow-xl hover:scale-105 transition-all active:scale-95"
         >
           <Edit className="w-5 h-5" />
           <span className="font-semibold text-[15px]">Chat</span>

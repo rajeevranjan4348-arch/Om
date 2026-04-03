@@ -8,7 +8,6 @@ import { BrowserRouter as Router, Routes, Route, Navigate, NavLink, useLocation 
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth, db, signInWithGoogle, logOut, handleFirestoreError, OperationType } from './firebase';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
-import Sidebar from './components/Sidebar';
 import ChatView from './views/ChatView';
 import ImageGenView from './views/ImageGenView';
 import VideoGenView from './views/VideoGenView';
@@ -19,42 +18,117 @@ import ProfileView from './views/ProfileView';
 import AppsView from './views/AppsView';
 import { cn } from './lib/utils';
 
-function BottomNav() {
-  const location = useLocation();
-  
-  return (
-    <nav className="lg:hidden bg-surface/80 backdrop-blur-xl fixed bottom-0 left-0 w-full flex justify-around items-center px-8 pb-8 pt-4 z-50 rounded-t-[3rem] border-t border-outline-variant/15 shadow-[0_-8px_40px_-12px_rgba(0,0,0,0.5)]">
-      <NavLink to="/chat" className={({ isActive }) => cn("flex flex-col items-center justify-center p-3 transition-all", isActive ? "text-primary" : "text-on-surface-variant hover:text-on-surface")}>
-        <span className="material-symbols-outlined" data-icon="chat_bubble">chat_bubble</span>
-        <span className="font-label text-[10px] uppercase tracking-widest mt-1">Chat</span>
-      </NavLink>
-      <NavLink to="/image" className={({ isActive }) => cn("flex flex-col items-center justify-center p-3 transition-all", isActive ? "text-primary" : "text-on-surface-variant hover:text-on-surface")}>
-        <span className="material-symbols-outlined" data-icon="explore">explore</span>
-        <span className="font-label text-[10px] uppercase tracking-widest mt-1">Image</span>
-      </NavLink>
-      <NavLink to="/voice" className={({ isActive }) => cn("flex flex-col items-center justify-center p-3 transition-all", isActive ? "text-primary" : "text-on-surface-variant hover:text-on-surface")}>
-        <span className="material-symbols-outlined" data-icon="mic">mic</span>
-        <span className="font-label text-[10px] uppercase tracking-widest mt-1">Voice</span>
-      </NavLink>
-      <NavLink to="/profile" className={({ isActive }) => cn("flex flex-col items-center justify-center rounded-full p-3 transition-all", isActive ? "bg-gradient-to-br from-primary to-secondary text-white shadow-[0_0_15px_rgba(144,171,255,0.4)] animate-pulse-slow" : "text-on-surface-variant hover:text-on-surface")}>
-        <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }} data-icon="person">person</span>
-      </NavLink>
-    </nav>
-  );
-}
+import CodeAssistantView from './views/CodeAssistantView';
+import BloomView from './views/BloomView';
 
-function TopAppBar({ user }: { user: User }) {
+function DashboardLayout({ user, children }: { user: User, children: React.ReactNode }) {
   return (
-    <header className="bg-surface text-primary font-headline font-bold text-lg tracking-tight docked full-width top-0 sticky z-50 border-none flex justify-between items-center px-6 py-4 w-full">
-      <div className="flex items-center gap-4 lg:ml-80">
-        <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">Ethereal AI</span>
+    <div className="min-h-screen bg-gradient-to-br from-[#e4e7fb] via-[#f4f6fb] to-[#e0e7ff] flex items-center justify-center p-4 sm:p-8 font-sans text-gray-800">
+      {/* Main App Container */}
+      <div className="w-full max-w-[1400px] h-[90vh] bg-white/70 backdrop-blur-2xl rounded-[2.5rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] border border-white/60 flex overflow-hidden relative">
+        
+        {/* Left Navigation Bar */}
+        <nav className="w-20 flex flex-col items-center py-8 gap-6 bg-white/40 border-r border-white/50 z-20">
+          <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-lg mb-4 shadow-md">
+            {user.displayName ? user.displayName[0].toUpperCase() : 'E'}
+          </div>
+          
+          <div className="flex flex-col gap-4 flex-1 w-full items-center">
+            <NavLink to="/chat" className={({isActive}) => `w-12 h-12 rounded-full flex items-center justify-center transition-all ${isActive ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50'}`}>
+              <span className="material-symbols-outlined">chat_bubble</span>
+            </NavLink>
+            <NavLink to="/code" className={({isActive}) => `w-12 h-12 rounded-full flex items-center justify-center transition-all ${isActive ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50'}`}>
+              <span className="material-symbols-outlined">code</span>
+            </NavLink>
+            <NavLink to="/image" className={({isActive}) => `w-12 h-12 rounded-full flex items-center justify-center transition-all ${isActive ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50'}`}>
+              <span className="material-symbols-outlined">image</span>
+            </NavLink>
+            <NavLink to="/voice" className={({isActive}) => `w-12 h-12 rounded-full flex items-center justify-center transition-all ${isActive ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50'}`}>
+              <span className="material-symbols-outlined">mic</span>
+            </NavLink>
+          </div>
+
+          <div className="mt-auto">
+            <NavLink to="/profile" className="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-sm block">
+              <img src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName}`} alt="Profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            </NavLink>
+          </div>
+        </nav>
+
+        {/* Center Content Area */}
+        <main className="flex-1 flex flex-col relative z-10 bg-gradient-to-b from-white/40 to-transparent overflow-hidden">
+          {children}
+        </main>
+
+        {/* Right Sidebar */}
+        <aside className="w-80 bg-white/40 border-l border-white/50 flex flex-col p-6 z-20 overflow-y-auto hidden lg:flex">
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm text-sm font-medium">
+              <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
+              Assistant v2.0
+              <span className="material-symbols-outlined text-[18px] text-gray-400 ml-2">expand_more</span>
+            </div>
+            <button className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors">
+              <span className="material-symbols-outlined text-[20px]">view_sidebar</span>
+            </button>
+          </div>
+
+          <div className="space-y-4 mb-8">
+            <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/60 transition-colors cursor-pointer">
+              <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
+                <span className="material-symbols-outlined text-[18px]">calendar_month</span>
+              </div>
+              <span className="text-sm font-medium">Calendar & Planning</span>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/60 transition-colors cursor-pointer">
+              <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
+                <span className="material-symbols-outlined text-[18px]">description</span>
+              </div>
+              <span className="text-sm font-medium">File Reader</span>
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/60 transition-colors cursor-pointer">
+              <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
+                <span className="material-symbols-outlined text-[18px]">perm_media</span>
+              </div>
+              <span className="text-sm font-medium">Media Files</span>
+              <span className="ml-auto text-xs text-gray-400">31</span>
+            </div>
+          </div>
+
+          <button className="w-full py-3 bg-blue-600 text-white rounded-xl font-medium flex items-center justify-center gap-2 shadow-md hover:bg-blue-700 transition-colors mb-8">
+            <span className="material-symbols-outlined text-[18px]">ios_share</span>
+            Share
+          </button>
+
+          <div className="flex-1">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Today</h3>
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer">
+                <span className="material-symbols-outlined text-[16px] text-gray-400">chat_bubble_outline</span>
+                <span className="truncate">What's the best way to creat...</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer">
+                <span className="material-symbols-outlined text-[16px] text-gray-400">chat_bubble_outline</span>
+                <span className="truncate">What if we discovered that t...</span>
+              </div>
+            </div>
+
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Yesterday</h3>
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer bg-white/60 p-2 rounded-lg -mx-2">
+                <span className="material-symbols-outlined text-[16px] text-gray-400">chat_bubble_outline</span>
+                <span className="truncate font-medium">Generate a 3D scene of r...</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 cursor-pointer">
+                <span className="material-symbols-outlined text-[16px] text-gray-400">chat_bubble_outline</span>
+                <span className="truncate">Help me write a professiona...</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
       </div>
-      <div className="flex items-center gap-4">
-        <NavLink to="/profile" className="w-10 h-10 rounded-full bg-surface-container-high border border-outline-variant/15 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all">
-          <img alt="User profile" className="w-full h-full object-cover" src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName || 'User'}`} referrerPolicy="no-referrer" />
-        </NavLink>
-      </div>
-    </header>
+    </div>
   );
 }
 
@@ -99,8 +173,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background text-on-background">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      <div className="flex items-center justify-center min-h-screen bg-white text-gray-800">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
       </div>
     );
   }
@@ -111,24 +185,25 @@ export default function App() {
 
   return (
     <Router>
-      <div className="flex flex-col min-h-screen bg-background text-on-background font-body selection:bg-primary/30">
-        <TopAppBar user={user} />
-        <Sidebar user={user} onLogout={logOut} />
-        <main className="flex-1 flex flex-col min-w-0 relative lg:ml-80 pb-32 lg:pb-0">
-          <Routes>
-            <Route path="/" element={<Navigate to="/chat" replace />} />
-            <Route path="/chat" element={<ChatView user={user} />} />
-            <Route path="/chat/:chatId" element={<ChatView user={user} />} />
-            <Route path="/image" element={<ImageGenView user={user} />} />
-            <Route path="/video" element={<VideoGenView user={user} />} />
-            <Route path="/music" element={<MusicGenView user={user} />} />
-            <Route path="/voice" element={<VoiceChatView user={user} />} />
-            <Route path="/profile" element={<ProfileView user={user} />} />
-            <Route path="/apps" element={<AppsView user={user} />} />
-          </Routes>
-        </main>
-        <BottomNav />
-      </div>
+      <Routes>
+        <Route path="/bloom" element={<BloomView />} />
+        <Route path="*" element={
+          <DashboardLayout user={user}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/chat" replace />} />
+              <Route path="/chat" element={<ChatView user={user} />} />
+              <Route path="/chat/:chatId" element={<ChatView user={user} />} />
+              <Route path="/code" element={<CodeAssistantView user={user} />} />
+              <Route path="/image" element={<ImageGenView user={user} />} />
+              <Route path="/video" element={<VideoGenView user={user} />} />
+              <Route path="/music" element={<MusicGenView user={user} />} />
+              <Route path="/voice" element={<VoiceChatView user={user} />} />
+              <Route path="/profile" element={<ProfileView user={user} />} />
+              <Route path="/apps" element={<AppsView user={user} />} />
+            </Routes>
+          </DashboardLayout>
+        } />
+      </Routes>
     </Router>
   );
 }

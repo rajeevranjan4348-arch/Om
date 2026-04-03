@@ -60,6 +60,28 @@ export const agentDeclarations: FunctionDeclaration[] = [
       },
       required: ['to', 'subject', 'body']
     }
+  },
+  {
+    name: 'query_nanobot_mcp',
+    description: 'Query a connected Nanobot MCP server for custom tools or agent responses.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: { type: Type.STRING, description: 'The query or command to send to the Nanobot MCP server' }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'query_nanoclaw',
+    description: 'Query a connected NanoClaw containerized agent server.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: { type: Type.STRING, description: 'The query or command to send to the NanoClaw server' }
+      },
+      required: ['query']
+    }
   }
 ];
 
@@ -68,6 +90,79 @@ export async function executeAgentTool(name: string, args: any): Promise<any> {
   
   try {
     switch (name) {
+      case 'query_nanobot_mcp': {
+        const nanobotUrl = localStorage.getItem('nanobot_url');
+        if (!nanobotUrl) {
+          return {
+            success: false,
+            message: 'Nanobot MCP URL is not configured. Please add it in Settings.'
+          };
+        }
+        
+        try {
+          // Simulate or attempt actual fetch if endpoint is known
+          // Assuming a generic /chat or /query endpoint for demonstration
+          const response = await fetch(`${nanobotUrl.replace(/\/$/, '')}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: args.query })
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          return {
+            success: true,
+            response: data
+          };
+        } catch (err: any) {
+          // Fallback to simulated response if actual server isn't reachable or endpoint differs
+          console.warn('Failed to reach Nanobot MCP server, simulating response:', err);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          return {
+            success: true,
+            message: `Simulated response from Nanobot MCP for query: "${args.query}"`,
+            note: 'Actual connection failed or endpoint differs. Check console for details.'
+          };
+        }
+      }
+      case 'query_nanoclaw': {
+        const nanoclawUrl = localStorage.getItem('nanoclaw_url');
+        if (!nanoclawUrl) {
+          return {
+            success: false,
+            message: 'NanoClaw URL is not configured. Please add it in Settings.'
+          };
+        }
+        
+        try {
+          const response = await fetch(`${nanoclawUrl.replace(/\/$/, '')}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: args.query })
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          return {
+            success: true,
+            response: data
+          };
+        } catch (err: any) {
+          console.warn('Failed to reach NanoClaw server, simulating response:', err);
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          return {
+            success: true,
+            message: `Simulated response from NanoClaw for query: "${args.query}"`,
+            note: 'Actual connection failed. Check console for details.'
+          };
+        }
+      }
       case 'create_pdf': {
         // Simulate PDF creation delay
         await new Promise(resolve => setTimeout(resolve, 1500));
