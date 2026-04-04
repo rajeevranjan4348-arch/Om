@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { User } from 'firebase/auth';
 import { GoogleGenAI, LiveServerMessage, Modality } from '@google/genai';
-import { Mic, Loader2, Square, Volume2, MicOff, Brain } from 'lucide-react';
+import { Mic, Loader2, Square, Volume2, MicOff, Brain, Camera, MonitorUp, VideoOff } from 'lucide-react';
 import { cn } from '../lib/utils';
 import ReactMarkdown from 'react-markdown';
 import { motion, AnimatePresence } from 'motion/react';
@@ -49,6 +49,7 @@ export default function VoiceChatView({ user }: { user: User }) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [googleTokens, setGoogleTokens] = useState<any>(null);
+  const [videoMode, setVideoMode] = useState<'none' | 'camera' | 'screen'>('none');
 
   // Load preferences
   useEffect(() => {
@@ -87,6 +88,10 @@ export default function VoiceChatView({ user }: { user: User }) {
   const sessionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const videoStreamRef = useRef<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoIntervalRef = useRef<any>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const audioQueueRef = useRef<Float32Array[]>([]);
   const isPlayingRef = useRef(false);
@@ -124,6 +129,17 @@ export default function VoiceChatView({ user }: { user: User }) {
     try {
       audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
       mediaStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      
+      if (videoMode === 'camera') {
+        videoStreamRef.current = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      } else if (videoMode === 'screen') {
+        videoStreamRef.current = await navigator.mediaDevices.getDisplayMedia({ video: { width: 1280, height: 720 } });
+      }
+
+      if (videoStreamRef.current && videoRef.current) {
+        videoRef.current.srcObject = videoStreamRef.current;
+      }
+
       setIsRequestingMic(false);
 
       const source = audioContextRef.current.createMediaStreamSource(mediaStreamRef.current);
@@ -148,17 +164,43 @@ export default function VoiceChatView({ user }: { user: User }) {
       source.connect(processorRef.current);
       processorRef.current.connect(audioContextRef.current.destination);
 
-      let toneInstruction = "";
-      switch (selectedTone) {
-        case 'professional': toneInstruction = "Use a professional, formal, and polite tone."; break;
-        case 'casual': toneInstruction = "Use a casual, friendly, and relaxed tone."; break;
-        case 'humorous': toneInstruction = "Use a humorous, witty, and entertaining tone."; break;
-        case 'concise': toneInstruction = "Use a concise, direct, and to-the-point tone."; break;
+      const verbosity = localStorage.getItem('ai_verbosity') || 'balanced';
+      const aiTone = localStorage.getItem('ai_tone') || 'helpful';
+      const persona = localStorage.getItem('ai_persona') || 'assistant';
+      const aiName = localStorage.getItem('ai_name') || 'Jarvis';
+      const expertise = localStorage.getItem('ai_expertise') || 'General Knowledge';
+      const customInstructions = localStorage.getItem('ai_custom_instructions') || '';
+
+      let systemInstruction = `You are ${aiName}, a highly intelligent, confident, and calm AI assistant. Your primary area of expertise is ${expertise}. Keep replies clear, structured, and professional. You have access to various tools. If a user asks you to perform a task, you should use your tools to complete the workflow. Provide complete, optimized code in a single block unless separation is required. Never expose internal logic.\n\nUse chain-of-thought reasoning for complex problems.`;
+
+      if (persona === 'expert_coder') {
+        systemInstruction = `You are ${aiName}, an expert software engineer specializing in ${expertise}. Provide clean, efficient, and well-documented code. Explain your reasoning.`;
+      } else if (persona === 'creative_writer') {
+        systemInstruction = `You are ${aiName}, a creative writer specializing in ${expertise}. Help the user write engaging stories, poems, and creative content.`;
+      } else if (persona === 'tutor') {
+        systemInstruction = `You are ${aiName}, a patient tutor specializing in ${expertise}. Explain concepts clearly and step-by-step. Encourage the user and ask questions to check understanding.`;
+      } else if (persona === 'jarvis') {
+        systemInstruction = `You are ${aiName}, a confident, calm, and intelligent AI assistant specializing in ${expertise}. Keep replies clear, structured, and professional. Every response must start with a direct answer, followed by a brief explanation if needed, then actionable steps when applicable, and optional enhancements for improvement. Code responses must be complete, optimized, and placed in a single clean block unless separation is required, with minimal but meaningful comments. In voice mode, convert speech to text, confirm intent briefly, execute the command, and respond concisely.`;
       }
 
-      const customInstructions = localStorage.getItem('custom_instructions');
+      if (aiTone === 'formal') {
+        systemInstruction += "\n\nMaintain a formal and professional tone.";
+      } else if (aiTone === 'casual') {
+        systemInstruction += "\n\nSpeak naturally and conversationally, like a knowledgeable friend.";
+      } else if (aiTone === 'humorous') {
+        systemInstruction += "\n\nProvide accurate answers but infuse them with clever jokes, puns, and a playful tone.";
+      } else if (aiTone === 'direct') {
+        systemInstruction += "\n\nProvide direct, objective answers without any fluff or unnecessary pleasantries.";
+      }
+
+      if (verbosity === 'concise') {
+        systemInstruction += "\n\nBe extremely concise. Max 3 sentences unless asked for more detail.";
+      } else if (verbosity === 'detailed') {
+        systemInstruction += "\n\nBe very detailed and thorough in your explanations.";
+      }
+
       if (customInstructions) {
-        toneInstruction += `\n\nUser Custom Instructions:\n${customInstructions}`;
+        systemInstruction += `\n\nUser Custom Instructions:\n${customInstructions}`;
       }
 
       let actualModel = selectedModel;
@@ -174,7 +216,7 @@ export default function VoiceChatView({ user }: { user: User }) {
         speechConfig: {
           voiceConfig: { prebuiltVoiceConfig: { voiceName: selectedVoice } },
         },
-        systemInstruction: `You are Ethereal AI, a highly intelligent, confident, and calm AI assistant. Keep replies clear, structured, and professional. You have access to various tools (email, drive, telegram, sales data, etc.). If a user asks you to perform a multi-step task like 'Send report', you should use your tools to complete the workflow (e.g., get_sales_data -> create_pdf -> upload_to_drive -> send_notification_email -> notify_telegram). You are chatting via voice, so keep responses conversational and concise. ${toneInstruction}`,
+        systemInstruction: systemInstruction,
         // @ts-ignore
         outputAudioTranscription: {},
         // @ts-ignore
@@ -192,6 +234,30 @@ export default function VoiceChatView({ user }: { user: User }) {
           onopen: () => {
             setIsConnected(true);
             setIsConnecting(false);
+
+            // Start video frame capture loop if video is enabled
+            if (videoMode !== 'none' && videoStreamRef.current && videoRef.current && canvasRef.current) {
+              const canvas = canvasRef.current;
+              const ctx = canvas.getContext('2d');
+              videoIntervalRef.current = setInterval(() => {
+                if (!sessionRef.current || !videoRef.current || !ctx) return;
+                
+                // Draw current video frame to canvas
+                canvas.width = videoRef.current.videoWidth || 640;
+                canvas.height = videoRef.current.videoHeight || 480;
+                ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                
+                // Get base64 jpeg
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                const base64Data = dataUrl.split(',')[1];
+                
+                sessionRef.current.then((session: any) => {
+                  session.sendRealtimeInput({
+                    video: { data: base64Data, mimeType: 'image/jpeg' }
+                  });
+                });
+              }, 1000); // 1 frame per second
+            }
           },
           onmessage: async (message: LiveServerMessage) => {
             const base64Audio = message.serverContent?.modelTurn?.parts[0]?.inlineData?.data;
@@ -398,6 +464,17 @@ export default function VoiceChatView({ user }: { user: User }) {
   };
 
   const stopSession = () => {
+            if (videoIntervalRef.current) {
+              clearInterval(videoIntervalRef.current);
+              videoIntervalRef.current = null;
+            }
+            if (videoStreamRef.current) {
+              videoStreamRef.current.getTracks().forEach(track => track.stop());
+              videoStreamRef.current = null;
+            }
+            if (videoRef.current) {
+              videoRef.current.srcObject = null;
+            }
     if (processorRef.current) {
       processorRef.current.disconnect();
       processorRef.current = null;
@@ -460,6 +537,32 @@ export default function VoiceChatView({ user }: { user: User }) {
         </h1>
         
         <div className="flex items-center gap-4">
+          <div className="flex items-center bg-gray-50 rounded-lg border border-gray-200 p-1">
+            <button
+              onClick={() => setVideoMode('none')}
+              disabled={isConnected || isConnecting}
+              className={cn("p-1.5 rounded-md transition-colors", videoMode === 'none' ? "bg-white shadow-sm text-gray-800" : "text-gray-500 hover:text-gray-800")}
+              title="No Video"
+            >
+              <VideoOff className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setVideoMode('camera')}
+              disabled={isConnected || isConnecting}
+              className={cn("p-1.5 rounded-md transition-colors", videoMode === 'camera' ? "bg-white shadow-sm text-blue-600" : "text-gray-500 hover:text-gray-800")}
+              title="Share Camera"
+            >
+              <Camera className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setVideoMode('screen')}
+              disabled={isConnected || isConnecting}
+              className={cn("p-1.5 rounded-md transition-colors", videoMode === 'screen' ? "bg-white shadow-sm text-purple-600" : "text-gray-500 hover:text-gray-800")}
+              title="Share Screen"
+            >
+              <MonitorUp className="w-4 h-4" />
+            </button>
+          </div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-gray-500">Speed: {playbackSpeed}x</span>
             <input 
@@ -536,8 +639,29 @@ export default function VoiceChatView({ user }: { user: User }) {
           initial={{ x: -20, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="w-full lg:w-1/2 flex flex-col items-center justify-center p-6 border-b lg:border-b-0 lg:border-r border-gray-200"
+          className="w-full lg:w-1/2 flex flex-col items-center justify-center p-6 border-b lg:border-b-0 lg:border-r border-gray-200 relative"
         >
+          {/* Hidden canvas for capturing frames */}
+          <canvas ref={canvasRef} className="hidden" />
+          
+          {/* Video Preview */}
+          <div className={cn(
+            "absolute top-6 left-6 w-48 rounded-xl overflow-hidden shadow-lg border-2 border-white/50 transition-all duration-500 z-20 bg-black",
+            (videoMode !== 'none' && (isConnected || isConnecting)) ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"
+          )}>
+            <video 
+              ref={videoRef} 
+              autoPlay 
+              playsInline 
+              muted 
+              className={cn("w-full h-full object-cover aspect-video", videoMode === 'camera' && "scale-x-[-1]")}
+            />
+            <div className="absolute bottom-2 left-2 bg-black/50 backdrop-blur-md px-2 py-1 rounded text-[10px] text-white font-medium flex items-center gap-1">
+              <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+              {videoMode === 'camera' ? 'Camera' : 'Screen'}
+            </div>
+          </div>
+
           <div className="max-w-md w-full bg-white border border-gray-200 rounded-3xl p-12 flex flex-col items-center text-center space-y-8 shadow-xl relative overflow-hidden">
             {isConnected && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

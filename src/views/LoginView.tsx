@@ -1,15 +1,39 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { loginWithEmail, registerWithEmail, signInWithGoogle } from '../firebase';
 
 export default function LoginView({ onLogin }: { onLogin: () => void }) {
   const [loading, setLoading] = useState(false);
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
 
-  const handleLogin = async () => {
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
+    setError('');
     try {
-      await onLogin();
-    } catch (err) {
-      console.error(err);
+      if (isLogin) {
+        await loginWithEmail(email, password);
+      } else {
+        await registerWithEmail(email, password);
+      }
+      onLogin();
+    } catch (err: any) {
+      setError(err.message || 'Authentication failed');
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      await signInWithGoogle();
+      onLogin();
+    } catch (err: any) {
+      setError(err.message || 'Google login failed');
       setLoading(false);
     }
   };
@@ -62,7 +86,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1, ease: "easeOut" }}
-          className="relative w-full aspect-square max-w-[350px] md:max-w-[450px] flex items-center justify-center"
+          className="relative w-full aspect-square max-w-[250px] md:max-w-[350px] flex items-center justify-center"
         >
           {/* Abstract Intelligence Orb Render */}
           <motion.div 
@@ -74,7 +98,7 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
           <motion.div 
             animate={{ y: [-10, 10, -10] }}
             transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-            className="relative z-20 w-64 h-64 md:w-80 md:h-80 rounded-full overflow-hidden liquid-glass-strong p-2 shadow-[0_0_60px_rgba(129,236,255,0.2)]"
+            className="relative z-20 w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden liquid-glass-strong p-2 shadow-[0_0_60px_rgba(129,236,255,0.2)]"
           >
             <img 
               alt="Abstract 3D intelligence orb" 
@@ -94,12 +118,12 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
-          className="text-center mt-8 space-y-4 max-w-2xl"
+          className="text-center mt-4 space-y-2 max-w-2xl"
         >
-          <h1 className="font-headline text-5xl md:text-7xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-gray-900 to-gray-600 leading-[1.1]">
+          <h1 className="font-headline text-4xl md:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-gray-900 to-gray-600 leading-[1.1]">
             Ethereal Intelligence
           </h1>
-          <p className="text-gray-600 text-lg md:text-xl font-medium leading-relaxed px-4">
+          <p className="text-gray-600 text-base md:text-lg font-medium leading-relaxed px-4">
             Your personal AI companion for limitless creativity and productivity.
           </p>
         </motion.div>
@@ -110,46 +134,92 @@ export default function LoginView({ onLogin }: { onLogin: () => void }) {
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, delay: 0.4, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-md space-y-8 mt-12"
+        className="relative z-10 w-full max-w-md space-y-8 mt-8"
       >
         <div className="flex flex-col gap-4 p-6 rounded-[2rem] bg-white/80 backdrop-blur-2xl shadow-xl border border-gray-200">
-          {/* Primary Action */}
-          <motion.button 
-            whileHover={{ scale: 1.02, filter: "brightness(1.05)" }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleLogin}
+          <AnimatePresence mode="wait">
+            <motion.form 
+              key={isLogin ? 'login' : 'register'}
+              initial={{ opacity: 0, x: isLogin ? -20 : 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: isLogin ? 20 : -20 }}
+              transition={{ duration: 0.3 }}
+              onSubmit={handleEmailAuth}
+              className="flex flex-col gap-4"
+            >
+              <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">
+                {isLogin ? 'Welcome Back' : 'Create Account'}
+              </h2>
+              
+              {error && (
+                <div className="p-3 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100 text-center">
+                  {error}
+                </div>
+              )}
+
+              <input
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white/50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+              />
+              
+              <input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white/50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+              />
+
+              <motion.button 
+                whileHover={{ scale: 1.02, filter: "brightness(1.05)" }}
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={loading}
+                className="relative overflow-hidden text-white font-bold text-lg py-3 px-10 rounded-xl w-full transition-all disabled:opacity-50 group mt-2"
+                style={{ 
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
+                  boxShadow: '0 10px 30px rgba(59, 130, 246, 0.3)'
+                }}
+              >
+                <span className="relative z-10 flex items-center justify-center gap-2">
+                  {loading ? (
+                    <>
+                      <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-5 h-5 border-2 border-white border-t-transparent rounded-full" />
+                      Processing...
+                    </>
+                  ) : (isLogin ? 'Log In' : 'Sign Up')}
+                </span>
+              </motion.button>
+            </motion.form>
+          </AnimatePresence>
+
+          <div className="relative flex items-center py-2">
+            <div className="flex-grow border-t border-gray-200"></div>
+            <span className="flex-shrink-0 mx-4 text-gray-400 text-sm">or</span>
+            <div className="flex-grow border-t border-gray-200"></div>
+          </div>
+
+          <button
+            onClick={handleGoogleLogin}
             disabled={loading}
-            className="relative overflow-hidden text-white font-bold text-lg py-4 px-10 rounded-xl w-full transition-all disabled:opacity-50 group"
-            style={{ 
-              background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)',
-              boxShadow: '0 10px 30px rgba(59, 130, 246, 0.3)'
-            }}
+            className="flex items-center justify-center gap-3 w-full py-3 px-4 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors text-gray-700 font-medium disabled:opacity-50"
           >
-            <span className="relative z-10 flex items-center justify-center gap-2">
-              {loading ? (
-                <>
-                  <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-5 h-5 border-2 border-on-primary-fixed border-t-transparent rounded-full" />
-                  Connecting...
-                </>
-              ) : 'Get Started'}
-            </span>
-            {/* Shimmer effect */}
-            <motion.div 
-              initial={{ x: '-100%' }}
-              animate={{ x: '200%' }}
-              transition={{ duration: 2, repeat: Infinity, ease: "easeInOut", repeatDelay: 1 }}
-              className="absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/40 to-transparent skew-x-12" 
-            />
-          </motion.button>
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5" />
+            Continue with Google
+          </button>
           
-          {/* Secondary Action */}
           <button 
-            onClick={handleLogin}
+            onClick={() => { setIsLogin(!isLogin); setError(''); }}
             disabled={loading}
-            className="flex items-center justify-center gap-2 text-gray-700 font-semibold py-3 w-full transition-colors hover:text-blue-600 disabled:opacity-50"
+            className="flex items-center justify-center gap-2 text-gray-600 font-medium py-2 w-full transition-colors hover:text-blue-600 disabled:opacity-50 mt-2 text-sm"
           >
-            <span>Already have an account?</span>
-            <span className="text-blue-600 underline underline-offset-4">Log In</span>
+            <span>{isLogin ? "Don't have an account?" : "Already have an account?"}</span>
+            <span className="text-blue-600 underline underline-offset-4">{isLogin ? "Sign Up" : "Log In"}</span>
           </button>
         </div>
 
