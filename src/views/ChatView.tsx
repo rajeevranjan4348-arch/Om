@@ -792,20 +792,33 @@ export default function ChatView({ user }: { user: User }) {
     }
   };
 
-  const MenuButton = ({ icon, label, onClick, badge }: { icon: React.ReactNode, label: string, onClick?: () => void, badge?: string }) => (
+const MenuButton = ({ icon, label, onClick, badge }: { icon: React.ReactNode, label: string, onClick?: () => void, badge?: string }) => (
     <button 
       onClick={onClick}
-      className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors text-gray-800"
+      className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-white/5 transition-colors"
     >
       <div className="flex items-center gap-4">
-        <div className="text-gray-500">{icon}</div>
-        <span className="text-[15px] font-medium">{label}</span>
+        <div className="text-gray-400">{icon}</div>
+        <span className="text-[15px] font-medium text-gray-300">{label}</span>
       </div>
       {badge && (
-        <span className="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+        <span className="bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
           {badge}
         </span>
       )}
+    </button>
+  );
+
+  const ModelOption = ({ title, desc, selected, onClick }: { title: string, desc: string, selected: boolean, onClick: () => void }) => (
+    <button 
+      onClick={onClick}
+      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors text-left"
+    >
+      <div>
+        <div className="text-[15px] font-medium text-gray-200">{title}</div>
+        <div className="text-xs text-gray-500">{desc}</div>
+      </div>
+      {selected && <Check className="w-5 h-5 text-purple-400" />}
     </button>
   );
 
@@ -882,7 +895,7 @@ export default function ChatView({ user }: { user: User }) {
       >
         <button 
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className="absolute top-4 left-4 z-10 p-2 bg-white border border-gray-200 rounded-md shadow-sm hover:bg-gray-50 text-gray-600 hidden md:block"
+          className="absolute top-4 left-4 z-10 p-2 bg-[#1C1C21] border border-white/10 rounded-xl shadow-lg hover:bg-[#2A2A35] text-gray-400 hover:text-white hidden md:block transition-all"
           title="Toggle Sidebar"
         >
           <Menu className="w-5 h-5" />
@@ -895,14 +908,14 @@ export default function ChatView({ user }: { user: User }) {
           transition={{ delay: 0.1 }}
           className="lg:hidden flex items-center justify-between p-4"
         >
-          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center text-gray-800 hover:bg-gray-50 transition-colors border border-gray-100">
+          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="w-10 h-10 rounded-xl bg-[#1C1C21] border border-white/10 shadow-lg flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#2A2A35] transition-all">
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2 bg-white shadow-sm rounded-full p-1 border border-gray-100">
-            <button onClick={() => navigate('/profile')} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-blue-500/50 transition-all">
+          <div className="flex items-center gap-2 bg-[#1C1C21] border border-white/10 shadow-lg rounded-xl p-1.5">
+            <button onClick={() => navigate('/profile')} className="w-8 h-8 rounded-lg bg-[#2A2A35] flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-purple-500/50 transition-all">
               <img alt="User profile" className="w-full h-full object-cover" src={user.photoURL || `https://ui-avatars.com/api/?name=${user.displayName || 'User'}`} referrerPolicy="no-referrer" />
             </button>
-            <button onClick={() => navigate('/chat')} className="w-8 h-8 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-50 transition-colors">
+            <button onClick={() => navigate('/chat')} className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-[#2A2A35] hover:text-white transition-all">
               <Plus className="w-5 h-5" />
             </button>
           </div>
@@ -920,15 +933,15 @@ export default function ChatView({ user }: { user: User }) {
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.1 }}
-              className="w-20 h-20 rounded-3xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center mb-4 shadow-inner"
+              className="w-20 h-20 rounded-3xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center mb-4 shadow-xl shadow-purple-500/30"
             >
-              <Sparkles className="w-10 h-10 text-blue-500" />
+              <Sparkles className="w-10 h-10 text-white" />
             </motion.div>
             <motion.h1 
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.2 }}
-              className="text-4xl md:text-5xl font-bold text-gray-800 tracking-tight text-center"
+              className="text-4xl md:text-5xl font-bold text-white tracking-tight text-center"
             >
               What can I help with?
             </motion.h1>
@@ -938,24 +951,24 @@ export default function ChatView({ user }: { user: User }) {
               transition={{ delay: 0.3 }}
               className="flex flex-wrap items-center justify-center gap-3"
             >
-              <button onClick={() => navigate('/apps')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
-                <Grid className="w-5 h-5 text-purple-500" />
+              <button onClick={() => navigate('/apps')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-[15px] font-medium text-gray-300 backdrop-blur-sm">
+                <Grid className="w-5 h-5 text-purple-400" />
                 Open all Apps
               </button>
-              <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
-                <Mail className="w-5 h-5 text-red-500" />
+              <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-[15px] font-medium text-gray-300 backdrop-blur-sm">
+                <Mail className="w-5 h-5 text-red-400" />
                 Connect Google Apps
               </button>
-              <button onClick={() => navigate('/image')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
-                <ImageIcon className="w-5 h-5 text-green-500" />
+              <button onClick={() => navigate('/image')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-[15px] font-medium text-gray-300 backdrop-blur-sm">
+                <ImageIcon className="w-5 h-5 text-green-400" />
                 Create image
               </button>
-              <button onClick={() => setInput('Summarize this text: ')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
+              <button onClick={() => setInput('Summarize this text: ')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-[15px] font-medium text-gray-300 backdrop-blur-sm">
                 <FileText className="w-5 h-5 text-orange-400" />
                 Summarize text
               </button>
-              <button onClick={() => navigate('/voice')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/50 hover:bg-white transition-colors text-[15px] font-medium text-gray-700 shadow-sm">
-                <Headphones className="w-5 h-5 text-blue-500" />
+              <button onClick={() => navigate('/voice')} className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-[15px] font-medium text-gray-300 backdrop-blur-sm">
+                <Headphones className="w-5 h-5 text-blue-400" />
                 Voice chat
               </button>
             </motion.div>
@@ -973,22 +986,22 @@ export default function ChatView({ user }: { user: User }) {
                 )}
               >
                 <div className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm",
-                  msg.role === 'user' ? "bg-blue-600" : "bg-white border border-gray-100"
+                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-lg",
+                  msg.role === 'user' ? "bg-gradient-to-br from-purple-500 to-purple-600" : "bg-[#2A2A35] border border-white/10"
                 )}>
                   {msg.role === 'user' ? (
                     <span className="text-xs font-medium text-white">
                       {user.displayName?.charAt(0) || 'U'}
                     </span>
                   ) : (
-                    <span className="text-xs font-medium text-blue-600">E</span>
+                    <Sparkles className="w-4 h-4 text-purple-400" />
                   )}
                 </div>
                 <div className={cn(
                   "px-5 py-3.5 max-w-[80%]",
                   msg.role === 'user' 
-                    ? "bg-blue-600 text-white rounded-[2rem] rounded-tr-sm shadow-md" 
-                    : "bg-white text-gray-800 rounded-[2rem] rounded-tl-sm shadow-sm border border-gray-100"
+                    ? "bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-2xl rounded-tr-sm shadow-lg shadow-purple-600/20" 
+                    : "bg-[#1C1C21] text-gray-300 rounded-2xl rounded-tl-sm shadow-lg border border-white/10"
                 )}>
                   {msg.attachments && msg.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-2">
@@ -1000,12 +1013,12 @@ export default function ChatView({ user }: { user: User }) {
                       ))}
                     </div>
                   )}
-                  <div className={cn("prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-gray-200", msg.role === 'user' ? "prose-invert" : "")}>
+                  <div className={cn("prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-white/10 prose-invert", msg.role === 'user' ? "" : "prose-p:text-gray-300")}>
                     {msg.toolCalls && msg.toolCalls.length > 0 && (
                       <div className="mb-4 flex flex-col gap-2">
                         {msg.toolCalls.map((tool: any, idx: number) => (
-                          <div key={idx} className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm">
-                            <div className="flex items-center gap-2 text-gray-600 font-medium mb-1">
+                          <div key={idx} className="bg-[#2A2A35] border border-white/10 rounded-xl p-3 text-sm">
+                            <div className="flex items-center gap-2 text-purple-400 font-medium mb-1">
                               <Settings2 className="w-4 h-4" />
                               <span>Used tool: {tool.name}</span>
                             </div>
@@ -1013,7 +1026,7 @@ export default function ChatView({ user }: { user: User }) {
                               {JSON.stringify(tool.args)}
                             </div>
                             {tool.result && (
-                              <div className="mt-2 pt-2 border-t border-gray-200 text-gray-700">
+                              <div className="mt-2 pt-2 border-t border-white/10 text-gray-300">
                                 <span className="font-medium text-xs text-gray-500 uppercase tracking-wider mb-1 block">Result</span>
                                 <div className="max-h-32 overflow-y-auto">
                                   {typeof tool.result === 'string' ? tool.result : JSON.stringify(tool.result)}
@@ -1055,7 +1068,7 @@ export default function ChatView({ user }: { user: User }) {
                           key={idx} 
                           src={imgUrl} 
                           alt="Generated" 
-                          className="rounded-xl w-full h-auto object-cover border border-gray-200 shadow-sm"
+                          className="rounded-xl w-full h-auto object-cover border border-white/10 shadow-lg"
                           referrerPolicy="no-referrer"
                         />
                       ))}
@@ -1066,21 +1079,21 @@ export default function ChatView({ user }: { user: User }) {
                       <div className="flex justify-end gap-2 items-center">
                         <button
                           onClick={() => handleFeedback(msg.id, 'up')}
-                          className={cn("text-gray-400 hover:text-green-600 transition-colors", msg.feedback === 'up' && "text-green-600")}
+                          className={cn("text-gray-500 hover:text-green-400 transition-colors p-1.5 rounded-lg hover:bg-green-500/10", msg.feedback === 'up' && "text-green-400 bg-green-500/10")}
                           title="Helpful"
                         >
                           <ThumbsUp className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleFeedback(msg.id, 'down')}
-                          className={cn("text-gray-400 hover:text-red-600 transition-colors", msg.feedback === 'down' && "text-red-600")}
+                          className={cn("text-gray-500 hover:text-red-400 transition-colors p-1.5 rounded-lg hover:bg-red-500/10", msg.feedback === 'down' && "text-red-400 bg-red-500/10")}
                           title="Not helpful"
                         >
                           <ThumbsDown className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => playTTS(msg.text, msg.id)}
-                          className="text-gray-400 hover:text-gray-600 transition-colors"
+                          className="text-gray-500 hover:text-purple-400 transition-colors p-1.5 rounded-lg hover:bg-purple-500/10"
                           title="Read aloud"
                         >
                           {playingMessageId === msg.id ? <StopCircle className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -1093,11 +1106,11 @@ export default function ChatView({ user }: { user: User }) {
                             placeholder="Why was this not helpful?"
                             value={feedbackComment[msg.id] || ''}
                             onChange={(e) => setFeedbackComment(prev => ({ ...prev, [msg.id]: e.target.value }))}
-                            className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="flex-1 bg-[#2A2A35] border border-white/10 rounded-xl px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                           />
                           <button
                             onClick={() => submitFeedbackComment(msg.id)}
-                            className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+                            className="px-3 py-1.5 bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700 transition-colors"
                           >
                             Submit
                           </button>
@@ -1112,12 +1125,12 @@ export default function ChatView({ user }: { user: User }) {
         )}
         {loading && (
           <div className="flex max-w-3xl mx-auto gap-4">
-            <div className="w-8 h-8 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center shrink-0">
-              <span className="text-xs font-medium text-blue-600">E</span>
+            <div className="w-8 h-8 rounded-xl bg-[#2A2A35] border border-white/10 shadow-lg flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-purple-400 animate-pulse" />
             </div>
-            <div className="px-5 py-3.5 rounded-2xl bg-white text-gray-800 rounded-tl-sm flex items-center gap-2 shadow-sm border border-gray-100">
+            <div className="px-5 py-3.5 rounded-2xl bg-[#1C1C21] text-gray-300 rounded-tl-sm flex items-center gap-2 shadow-lg border border-white/10">
               {streamingMessage ? (
-                <div className="prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-gray-200">
+                <div className="prose max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-white/10 prose-invert prose-p:text-gray-300">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
@@ -1141,12 +1154,12 @@ export default function ChatView({ user }: { user: User }) {
                   >
                     {streamingMessage}
                   </ReactMarkdown>
-                  <span className="inline-block w-2 h-4 ml-1 bg-blue-600 animate-pulse align-middle"></span>
+                  <span className="inline-block w-2 h-4 ml-1 bg-purple-500 animate-pulse align-middle"></span>
                 </div>
               ) : (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
-                  <span className="text-sm text-gray-500">Thinking...</span>
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                  <span className="text-sm text-gray-400">Thinking...</span>
                 </>
               )}
             </div>
@@ -1165,13 +1178,13 @@ export default function ChatView({ user }: { user: User }) {
           
           {/* Attachments Preview */}
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3 p-2 bg-white/80 backdrop-blur-md rounded-2xl border border-gray-200 shadow-sm">
+            <div className="flex flex-wrap gap-2 mb-3 p-2 bg-[#1C1C21] backdrop-blur-md rounded-2xl border border-white/10 shadow-lg">
               {attachments.map((att, index) => (
-                <div key={index} className="relative group bg-gray-100 rounded-xl overflow-hidden flex items-center">
+                <div key={index} className="relative group bg-[#2A2A35] rounded-xl overflow-hidden flex items-center">
                   {att.type === 'image' ? (
                     <img src={att.preview} alt="preview" className="h-14 w-14 object-cover" />
                   ) : (
-                    <div className="h-14 px-3 flex items-center gap-2 text-xs text-gray-700">
+                    <div className="h-14 px-3 flex items-center gap-2 text-xs text-gray-300">
                       <Paperclip className="w-4 h-4" />
                       <span className="truncate max-w-[100px]">{att.file.name}</span>
                     </div>
@@ -1188,19 +1201,19 @@ export default function ChatView({ user }: { user: User }) {
           )}
           
           {micError && (
-            <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-center justify-between shadow-sm">
+            <div className="mb-3 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm flex items-center justify-between shadow-lg">
               <span>{micError}</span>
-              <button onClick={() => setMicError(null)} className="text-red-500 hover:text-red-700">
+              <button onClick={() => setMicError(null)} className="text-red-400 hover:text-red-300">
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
           
           {/* Input Bar */}
-          <div className="relative flex items-center gap-2 bg-white rounded-full p-2 pl-4 pr-2 shadow-[0_8px_30px_rgba(0,0,0,0.08)] max-w-3xl mx-auto border border-gray-100">
+          <div className="relative flex items-center gap-2 bg-[#1C1C21] rounded-2xl p-2 pl-4 pr-2 shadow-xl max-w-3xl mx-auto border border-white/10">
             <button 
               onClick={() => { setShowAttachMenu(!showAttachMenu); setShowActionMenu(false); setShowModelMenu(false); }}
-              className="text-gray-400 hover:text-gray-600 transition-colors p-1"
+              className="text-gray-400 hover:text-white transition-colors p-1.5 rounded-xl hover:bg-white/5"
               title="Attach files (Ctrl+P)"
             >
               <Plus className="w-6 h-6" />
@@ -1217,7 +1230,7 @@ export default function ChatView({ user }: { user: User }) {
                 }
               }}
               placeholder={messages.length === 0 ? "Type your message..." : "Reply to Chat..."}
-              className="flex-1 bg-transparent border-none focus:outline-none text-gray-800 placeholder:text-gray-400 text-[16px]"
+              className="flex-1 bg-transparent border-none focus:outline-none text-white placeholder:text-gray-500 text-[16px]"
             />
 
             {/* Right side actions */}
@@ -1225,7 +1238,7 @@ export default function ChatView({ user }: { user: User }) {
               {/* Settings/Action Menu Toggle */}
               <button 
                 onClick={() => { setShowActionMenu(!showActionMenu); setShowAttachMenu(false); setShowModelMenu(false); setShowToneMenu(false); }}
-                className="text-gray-400 hover:text-gray-600 transition-colors p-2 hidden sm:block"
+                className="text-gray-400 hover:text-white transition-colors p-2 hidden sm:block rounded-xl hover:bg-white/5"
                 title="Settings (Ctrl+S)"
               >
                 <Settings2 className="w-5 h-5" />
@@ -1234,7 +1247,7 @@ export default function ChatView({ user }: { user: User }) {
               {/* Tone Selector Toggle */}
               <button 
                 onClick={() => { setShowToneMenu(!showToneMenu); setShowModelMenu(false); setShowAttachMenu(false); setShowActionMenu(false); }}
-                className="px-4 py-1.5 rounded-full border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors hidden sm:block"
+                className="px-4 py-1.5 rounded-xl border border-white/10 text-sm font-medium text-gray-400 hover:bg-white/5 hover:text-white transition-colors hidden sm:block"
               >
                 {tone}
               </button>
@@ -1242,7 +1255,7 @@ export default function ChatView({ user }: { user: User }) {
               {/* Model Selector Toggle */}
               <button 
                 onClick={() => { setShowModelMenu(!showModelMenu); setShowToneMenu(false); setShowAttachMenu(false); setShowActionMenu(false); }}
-                className="px-4 py-1.5 rounded-full border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors hidden sm:block"
+                className="px-4 py-1.5 rounded-xl border border-white/10 text-sm font-medium text-gray-400 hover:bg-white/5 hover:text-white transition-colors hidden sm:block"
               >
                 {model === 'flash-lite' ? 'Fast' : model === 'pro-thinking' ? 'Thinking' : model === 'gpt-4o-mini' ? 'GPT-4o Mini' : 'Pro'}
               </button>
@@ -1250,7 +1263,7 @@ export default function ChatView({ user }: { user: User }) {
               {/* Mic */}
               <button 
                 onClick={toggleRecording}
-                className={cn("p-2 rounded-full transition-colors", isRecording ? "text-red-500 bg-red-50 animate-pulse" : "text-gray-400 hover:text-gray-600")}
+                className={cn("p-2 rounded-xl transition-colors", isRecording ? "text-red-400 bg-red-500/10 animate-pulse" : "text-gray-400 hover:text-white hover:bg-white/5")}
                 title={isRecording ? "Stop Recording" : "Start Voice Input"}
               >
                 {isRecording ? <StopCircle className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
@@ -1259,7 +1272,7 @@ export default function ChatView({ user }: { user: User }) {
               {/* Submit / Voice Mode */}
               <button 
                 onClick={input.trim() || attachments.length > 0 ? handleSend : () => navigate('/voice')}
-                className="p-2 rounded-full transition-colors flex items-center justify-center w-10 h-10 bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                className="p-2.5 rounded-xl transition-all flex items-center justify-center w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-700 text-white hover:from-purple-500 hover:to-purple-600 shadow-lg shadow-purple-600/30"
                 title={input.trim() || attachments.length > 0 ? "Send (Enter)" : "Voice Mode"}
               >
                 {input.trim() || attachments.length > 0 ? <Send className="w-5 h-5 ml-0.5" /> : <AudioLines className="w-5 h-5" />}
@@ -1269,7 +1282,7 @@ export default function ChatView({ user }: { user: User }) {
 
           {/* Menus (Absolute positioned) */}
           {showAttachMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] left-0 mb-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+            <div className="absolute bottom-[calc(100%+12px)] left-0 mb-2 w-56 bg-[#1C1C21] border border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
               <input
                 type="file"
                 multiple
@@ -1287,21 +1300,21 @@ export default function ChatView({ user }: { user: User }) {
           )}
 
           {showActionMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-56 bg-[#1C1C21] border border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
               <MenuButton icon={<ImageIcon />} label="Create image" onClick={() => navigate('/image')} />
               <MenuButton icon={<Video />} label="Create video" onClick={() => navigate('/video')} />
               <MenuButton icon={<Music />} label="Create music" onClick={() => navigate('/music')} badge="New" />
               <MenuButton icon={<LayoutTemplate />} label="Canvas" />
-              <div className="my-1 border-t border-gray-200"></div>
-              <MenuButton icon={<SearchIcon className={useSearch ? "text-blue-600" : ""} />} label="Web Search" onClick={() => { setUseSearch(!useSearch); setUseMaps(false); setShowActionMenu(false); }} badge={useSearch ? "On" : "Off"} />
-              <MenuButton icon={<MapPin className={useMaps ? "text-blue-600" : ""} />} label="Google Maps" onClick={() => { setUseMaps(!useMaps); setUseSearch(false); setShowActionMenu(false); }} badge={useMaps ? "On" : "Off"} />
+              <div className="my-1 border-t border-white/10"></div>
+              <MenuButton icon={<SearchIcon className={useSearch ? "text-purple-400" : ""} />} label="Web Search" onClick={() => { setUseSearch(!useSearch); setUseMaps(false); setShowActionMenu(false); }} badge={useSearch ? "On" : "Off"} />
+              <MenuButton icon={<MapPin className={useMaps ? "text-purple-400" : ""} />} label="Google Maps" onClick={() => { setUseMaps(!useMaps); setUseSearch(false); setShowActionMenu(false); }} badge={useMaps ? "On" : "Off"} />
               <MenuButton icon={<GraduationCap />} label="Guided Learning" />
               <MenuButton icon={<Settings />} label="Settings" onClick={() => { setIsSettingsOpen(true); setShowActionMenu(false); }} />
             </div>
           )}
 
           {showToneMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-64 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+            <div className="absolute bottom-[calc(100%+12px)] right-32 mb-2 w-64 bg-[#1C1C21] border border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
               <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Tone</div>
               <ModelOption 
                 title="Professional" 
@@ -1331,8 +1344,8 @@ export default function ChatView({ user }: { user: User }) {
           )}
 
           {showModelMenu && (
-            <div className="absolute bottom-[calc(100%+12px)] right-16 mb-2 w-64 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
-              <div className="px-4 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">Gemini 3</div>
+            <div className="absolute bottom-[calc(100%+12px)] right-16 mb-2 w-64 bg-[#1C1C21] border border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in slide-in-from-bottom-2">
+              <div className="px-4 py-2 text-xs font-bold text-purple-400 uppercase tracking-wider">Gemini 3</div>
               <ModelOption 
                 title="Fast" 
                 desc="Answers quickly" 
@@ -1372,8 +1385,8 @@ export default function ChatView({ user }: { user: User }) {
         }}
         className="absolute bottom-24 right-8 z-10 hidden md:flex flex-col items-end pointer-events-none"
       >
-        <div className="bg-white px-4 py-2 rounded-2xl rounded-br-sm shadow-md border border-gray-100 mb-2 max-w-[200px]">
-          <p className="text-xs text-gray-700 font-medium">Stuck on something? Let me help, get a quick assist! 👋</p>
+        <div className="bg-[#1C1C21] px-4 py-2 rounded-2xl rounded-br-sm shadow-lg border border-white/10 mb-2 max-w-[200px]">
+          <p className="text-xs text-gray-300 font-medium">Stuck on something? Let me help, get a quick assist!</p>
         </div>
         <img 
           src="https://cdn3d.iconscout.com/3d/premium/thumb/robot-8620241-6843452.png" 
@@ -1390,21 +1403,21 @@ export default function ChatView({ user }: { user: User }) {
       {/* Delete Confirmation Modal */}
       <AnimatePresence>
         {chatToDelete && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden"
+              className="bg-[#1C1C21] border border-white/10 rounded-2xl shadow-xl max-w-sm w-full overflow-hidden"
             >
               <div className="p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Chat</h3>
-                <p className="text-gray-600 text-sm">Are you sure you want to delete this chat? This action cannot be undone.</p>
+                <h3 className="text-lg font-semibold text-white mb-2">Delete Chat</h3>
+                <p className="text-gray-400 text-sm">Are you sure you want to delete this chat? This action cannot be undone.</p>
               </div>
-              <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
+              <div className="bg-[#16161A] px-6 py-4 flex justify-end gap-3 border-t border-white/10">
                 <button
                   onClick={() => setChatToDelete(null)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/5 rounded-xl transition-colors"
                 >
                   Cancel
                 </button>
@@ -1422,7 +1435,7 @@ export default function ChatView({ user }: { user: User }) {
                       setChatToDelete(null);
                     }
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors"
                 >
                   Delete
                 </button>
